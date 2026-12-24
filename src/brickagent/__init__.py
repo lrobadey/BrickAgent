@@ -7,7 +7,7 @@ from .model import Assembly, Occurrence, Placed, attachments, connectors, measur
 from .pose import BRICK, ID, PLATE, STUD, UP, Pose, at, move, spin
 from .search import describe, find
 from .check import check, clashes, connections
-from .view import view
+from .view import view, view_many
 
 __version__ = "0.1.0"
 
@@ -42,5 +42,6 @@ __all__ = [
     "resolve",
     "spin",
     "view",
+    "view_many",
     "write",
 ]

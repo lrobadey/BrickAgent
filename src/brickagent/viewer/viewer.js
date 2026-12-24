@@ -116,7 +116,7 @@ async function geometry(files, names, palette, loader) {
 }
 
 /** Shared geometry, lighting and camera fitting for browser and Node views. */
-export function createViewer(container, { canvas, context, interactive = true } = {}) {
+export function createViewer(container, { canvas, context, interactive = true, studioEnvironment } = {}) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, canvas, context });
   container.appendChild(renderer.domElement);
   renderer.setPixelRatio(1);
@@ -128,9 +128,13 @@ export function createViewer(container, { canvas, context, interactive = true } 
   const keyLight = new THREE.DirectionalLight(0xffffff, 2);
   keyLight.position.set(-3, 5, 4);
   scene.add(keyLight);
-  const environment = new THREE.PMREMGenerator(renderer);
-  scene.environment = environment.fromScene(new RoomEnvironment(), .04).texture;
-  environment.dispose();
+  const makeStudio = () => {
+    const environment = new THREE.PMREMGenerator(renderer);
+    const target = environment.fromScene(new RoomEnvironment(), .04);
+    environment.dispose();
+    return target;
+  };
+  scene.environment = studioEnvironment ? studioEnvironment(renderer, makeStudio) : makeStudio().texture;
   const camera = new THREE.PerspectiveCamera(45, 1, 1, 200000);
   const controls = new OrbitControls(camera, interactive ? renderer.domElement : null);
   controls.enableDamping = false;

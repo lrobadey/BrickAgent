@@ -61,3 +61,54 @@ URL must end in `/`. Drag to orbit, right-drag to pan, scroll to zoom, and press
 Both modes use original geometry, a black background, surface colors, and transparency.
 PNG output uses full geometry and four-sample antialiasing. The interactive viewer uses boxes
 for parts projected below three pixels. LDraw lines and conditional edges are not drawn.
+
+## Fork: faster lossless headless rendering
+
+This fork is based on upstream commit `b3df55e36c669b22ef089b13db1ee841907d09b3`.
+The browser viewer, geometry, antialiasing, lighting, PNG compression and the physical validator are unchanged.
+The improvements below apply to the Node renderer:
+
+* `view_many` keeps one assembly and WebGL context alive for multiple camera angles.
+* On Mesa llvmpipe, the constant studio's 768×1024 linear half-float CubeUV reflection atlas is cached verbatim (6 MiB). Changing the source, pinned viewer dependencies, renderer/driver, relevant environment overrides, platform or byte order invalidates the cache. Corrupted data or an unwritable cache directory falls back to original rendering; other renderers use the original calculation by default.
+
+```python
+from brickagent import view, view_many
+view(model, "front.png")  # compatible with the existing API
+view_many(model, [("front.png", 35, 22), ("side.png", 121, 29),
+                  ("auto.png", None, None)], width=1600, height=1100)
+```
+
+To batch from the Node CLI:
+
+```sh
+node src/brickagent/viewer/view.mjs --batch model.mpd 1600 1100 \
+  src/brickagent/_data/v1/colors.json "$BRICKAGENT_LDRAW" shots.json
+```
+
+For example, `shots.json` is `[{"output":"front.png","az":35,"el":22},{"output":"side.png","az":121,"el":29}]`.
+The cache lives under `$XDG_CACHE_HOME/brickagent/studio` (or `~/.cache/brickagent/studio`).
+Set `BRICKAGENT_LIGHT_CACHE=/path/to/cache` to override the location; use `BRICKAGENT_LIGHT_CACHE=0` to opt out.
+
+### Local setup and verification
+
+Install a supported Node/npm runtime, curl, tar, and EGL/GLES/Mesa libraries as above. From the repository root:
+
+```sh
+bash scripts/setup_local.sh
+export BRICKAGENT_LDRAW="$PWD/.brickagent-dev/ldraw"
+python3 scripts/smoke_renderer.py
+```
+
+For the Python API and physics validation, install Python 3.11 with venv/pip, then use `bash scripts/setup_local.sh --full` and follow its printed environment instructions. The setup uses npm's lockfile, the upstream LDraw snapshot pinned by Git SHA, pinned core Python package versions, and the original BrickNet physics mesh fetch command. It does not commit/download credentials or place dependency data in Git.
+
+### Measured results
+
+In a cloud Linux Mesa llvmpipe benchmark, with equal full-resolution settings:
+
+| Workload | Original | Optimized | Speedup |
+|---|---:|---:|---:|
+| One 763-part assembly view (median of three pairs) | 4.157 s | 2.918 s | 1.42× |
+| Four 763-part assembly views | 12.892 s | 4.987 s | 2.59× |
+| Three small-fixture views | 5.367 s | 1.190 s | 4.51× |
+
+The large assembly is not included in this public repository. The included smoke test generates a small solid/transparent-brick fixture, compares uncached independent shots against batch and cached shots by byte-for-byte PNG hashes, checks automatic angles, and verifies corrupted-cache recovery. timings vary on other machines; cache hits and exact PNG equality are the regression checks, not a speed threshold.
