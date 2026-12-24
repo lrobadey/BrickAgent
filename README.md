@@ -81,7 +81,11 @@ export EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1
 export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 ```
 
-To explore a model in a browser instead, see the [viewer README](https://github.com/kulits/BrickAgent/blob/master/src/brickagent/viewer/README.md#browser).
+For screenshots, `view(model, "model.png")` uses the Softbox Studio lighting preset.
+Use `lighting="daylight"` for a warmer directional look or `lighting="original"` for the legacy
+black-background renderer. `view_many` batches multiple angles in one context. See the
+[viewer README](src/brickagent/viewer/README.md#screenshot-lighting-presets) for all options
+and [interactive browser setup](src/brickagent/viewer/README.md#browser).
 
 ## BrickBench
 ### Settings

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { applyScreenshotLighting, DEFAULT_LIGHTING, validateLighting } from './screenshot-lighting.mjs';
 import { cachedStudio } from './studio-cache.mjs';
 import { createWebGL2Context } from 'webgl-node';
 import { PNG } from 'pngjs';
@@ -6,6 +7,8 @@ import { createViewer } from './viewer.js';
 import { LoadingManager, WebGLRenderTarget, SRGBColorSpace } from 'three';
 import { LDrawLoader } from './LDrawLoader.js';
 const args = process.argv.slice(2);
+const lighting = validateLighting(args[0] === '--lighting'
+  ? args.splice(0, 2)[1] : DEFAULT_LIGHTING);
 const batch = args[0] === '--batch';
 const [input, width, height, palette, ldraw = ''] = batch
   ? args.slice(1, 6) : [args[0], args[4], args[5], args[6], args[7]];
@@ -36,6 +39,7 @@ const { canvas, gl, destroy } = createWebGL2Context(w, h);
 const container = { clientWidth: w, clientHeight: h, appendChild() {} };
 const viewer = createViewer(container, { canvas, context: gl, interactive: false, studioEnvironment: cachedStudio });
 await viewer.load(fs.readFileSync(input, 'utf8'), JSON.parse(fs.readFileSync(palette, 'utf8')).colors, loader);
+applyScreenshotLighting(viewer, lighting);
 const target = new WebGLRenderTarget(w, h, { samples: 4 });
 target.texture.colorSpace = SRGBColorSpace;
 const stride = w * 4, pixels = Buffer.alloc(stride * h);
