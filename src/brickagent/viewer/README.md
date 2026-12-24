@@ -23,7 +23,7 @@ rendering when GPU drivers are unavailable. The browser uses its own WebGL imple
 ```python
 from brickagent import view
 
-view(model, "model.png")  # Softbox Studio, the default
+view(model, "model.png")  # Refined ABS, the default
 view(model, "side.png", az=90, el=10, width=1200, height=800, lighting="daylight")
 view(model, "legacy.png", lighting="original")
 ```
@@ -43,7 +43,7 @@ Paths are absolute. An omitted `az` or `el` is an empty argument selecting the a
 Explicit angles are finite degrees; dimensions are positive integer pixels. Each call waits
 for completion and releases its process and temporary files. Errors propagate to Python.
 The script also accepts geometry-packed MPDs, for which the final `ldraw` argument is optional.
-The leading `--lighting MODE` option is optional and defaults to `studio`; put it before the
+The leading `--lighting MODE` option is optional and defaults to `refined`; put it before the
 model path (or before `--batch`). Unknown modes are rejected instead of silently substituted.
 
 ## Browser
@@ -77,7 +77,7 @@ These optimizations apply to the Node renderer; they retain the exact original l
 
 ```python
 from brickagent import view, view_many
-view(model, "front.png")  # studio lighting by default
+view(model, "front.png")  # Refined ABS by default
 view_many(model, [("front.png", 35, 22), ("side.png", 121, 29),
                   ("auto.png", None, None)], width=1600, height=1100, lighting="studio")
 ```
@@ -97,21 +97,24 @@ Set `BRICKAGENT_LIGHT_CACHE=/path/to/cache` to override the location; use `BRICK
 
 | `lighting` value | Appearance |
 | --- | --- |
-| `studio` (default) | Neutral, softbox-like lighting with gentle cast and contact shadows; best for model review and brick details. |
+| `refined` (default) | Broader softbox reflections, finish-specific roughness, subtle molded microtexture, render-only edge glints, HDR highlight rolloff. Best for polished model review. |
+| `lite` | Same broad reflections, finish-specific roughness, and edge glints. No HDR output pass or microtexture. |
+| `studio` | Exact previous neutral Softbox Studio look, with gentle cast and contact shadows. |
 | `daylight` | Warm directional sunlight, cooler sky fill and subtle warm bounce; more directional contrast. |
 | `original` | Exact previous black-background renderer, useful for matching earlier screenshots and benchmarks. |
 
-Both new presets reuse the existing cached reflection atlas and use a single fitted 1024×1024
+Studio and daylight reuse the existing cached reflection atlas. The two ABS presets use a separate
+source-keyed cached atlas; all four use a single fitted 1024×1024
 depth shadow map, generated once per loaded model and reused for each shot in a batch.
 Diffuse sky/ground and bounce lights approximate indirect illumination, and a feathered ground
 contact term anchors the model. This is not ray tracing or true global illumination: it is a
 fast raster approximation. The bricks' geometry, color identifiers, and transparency are not
 changed. Clear pieces do not cast solid shadows, and clear-only assemblies are still lit.
+Refined otherwise falls back to Lite with a warning only when the renderer cannot allocate a four-sample half-float color target. This retains the edge treatment. Other rendering errors are not silently hidden. Transparent and metallic chrome material objects are left alone by the ABS finish; unrecognized part shapes receive the general plastic roughness, but not the analytic box-edge glint.
 The existing reflection cache still falls back to on-the-fly generation if it is disabled,
 unavailable, unwritable or corrupt. Shadow resolution is capped at the renderer's limit;
 if that limit is too low, the stage keeps its lighting but skips the shadow catcher.
-For strict historical fidelity, or if a renderer has problems with the new shading,
-explicitly choose `original`. Rendering errors are not silently hidden.
+For strict historical fidelity, explicitly choose `studio`, `daylight` or `original`. If a renderer has problems with the new shading, select `studio`. Rendering errors are not silently hidden.
 
 These presets affect **headless PNG screenshots only**, not the interactive browser or
 physical validation. Use the same lighting preset for every angle in a `view_many` batch.
@@ -124,7 +127,7 @@ Install a supported Node/npm runtime, curl, tar, and EGL/GLES/Mesa libraries as 
 bash scripts/setup_local.sh
 export BRICKAGENT_LDRAW="$PWD/.brickagent-dev/ldraw"
 python3 scripts/smoke_renderer.py
-node --test src/brickagent/viewer/test-lighting.mjs
+node --test src/brickagent/viewer/test-lighting.mjs src/brickagent/viewer/test-abs-materials.mjs
 ```
 
 For the Python API and physics validation, install Python 3.11 with venv/pip, then use `bash scripts/setup_local.sh --full` and follow its printed environment instructions. The setup uses npm's lockfile, the upstream LDraw snapshot pinned by Git SHA, pinned core Python package versions, and the original BrickNet physics mesh fetch command. It does not commit/download credentials or place dependency data in Git.
@@ -151,5 +154,33 @@ for large assemblies, and timings vary by machine. Batching keeps the new static
 rather than recomputing it for every angle. The included smoke tests generate small solid and
 transparent-brick fixtures, compare independent shots against batch and cached shots by byte-for-byte
 PNG hashes for each mode, check automatic and repeated angles, verify corrupted-cache recovery,
-and verify that the default matches Studio. Cache behavior and image equality within each mode are
+and verify that the default matches Refined. Cache behavior and image equality within each mode are
 the regression checks, not a speed threshold. No images or model designs are included in these tests.
+
+
+### Refined materials and measured cost
+
+Refined uses the existing physically based standard shader, not path tracing. It retains
+ordinary opaque plastics as dielectrics, selects roughness by finish, adds one shared
+256×256 packed micro-normal/roughness texture (around 0.33 MiB with mipmaps), and changes
+normals near the edges of selected rectangular parts. The edge effect is visual only:
+it neither adds triangles nor alters the part geometry, silhouette, connections, collision
+meshes or render inputs. The apparent rounding is not a measured physical mold dimension.
+The half-float linear render target allows Three's Neutral output tone mapper to preserve
+highlight rolloff and apply display color correctly; Lite keeps the original eight-bit
+render path. Existing explicit Studio, Daylight and Original modes retain their prior output.
+
+A private 18,835-element model (not included here) was tested with three 1440×960
+views per batch on a shared Mesa llvmpipe CPU renderer. Warm-cache median wall times
+(three runs) were Studio 11.13 s, Refined 11.51 s and Lite 12.13 s. The median
+draw phase was 7.39 s, 8.58 s and 8.79 s respectively, suggesting a roughly 16–19%
+draw cost in this scene. Wall times were noisy on the shared machine (Refined
+11.48–15.45 s); these are measured observations, not a hardware or mode speed guarantee.
+The isolated Refined prototype's calibration was then checked against the exact integrated
+default using byte-identical matched images. No private model or photograph is in this repo.
+
+The integrated CLI was also timed on three matched full-model angles of the same assembly,
+with randomized mode order and three warm-cache repetitions each: Studio median 12.58 s
+(9.21–13.76 s), Refined 10.07 s (9.50–10.32 s), Lite 9.80 s (9.53–16.76 s). These
+are end-to-end software-renderer observations; shared-machine variance means the lower
+medians do not establish that the additional shader work inherently renders faster.

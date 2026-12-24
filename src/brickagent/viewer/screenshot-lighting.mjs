@@ -17,8 +17,8 @@ const presets = {
   },
 };
 
-export const DEFAULT_LIGHTING = 'studio';
-export const LIGHTING_MODES = Object.freeze(['original', 'studio', 'daylight']);
+export const DEFAULT_LIGHTING = 'refined';
+export const LIGHTING_MODES = Object.freeze(['original', 'studio', 'daylight', 'refined', 'lite']);
 
 export function validateLighting(name) {
   if (!LIGHTING_MODES.includes(name)) {
@@ -32,7 +32,7 @@ export function validateLighting(name) {
 export function applyScreenshotLighting(viewer, name = DEFAULT_LIGHTING) {
   validateLighting(name);
   if (name === 'original') return; // Exact legacy path: no scene or renderer changes.
-  const p = presets[name];
+  const p = presets[name === 'refined' || name === 'lite' ? 'studio' : name];
   const {scene, renderer} = viewer;
   const b = new T.Box3();
   const opaque = [];

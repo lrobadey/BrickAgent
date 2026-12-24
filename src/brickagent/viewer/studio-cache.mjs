@@ -17,7 +17,7 @@ function dataTexture(raw) {
   tex.needsUpdate = true;
   return tex;
 }
-export function cachedStudio(renderer, generate) {
+export function cachedStudio(renderer, generate, variant = 'original') {
   if (process.env.BRICKAGENT_LIGHT_CACHE === '0') return generate().texture;
   const gl = renderer.getContext();
   let filename;
@@ -28,10 +28,10 @@ export function cachedStudio(renderer, generate) {
     // combinations use original lighting unless validated independently.
     if (!hw.includes('llvmpipe')) return generate().texture;
     const key = digest(JSON.stringify([
-      'studio-v1', THREE.REVISION, process.platform, process.arch, os.endianness(),
+      'studio-v1', variant, THREE.REVISION, process.platform, process.arch, os.endianness(),
       driver, hw, gl.getParameter(gl.VENDOR), gl.getParameter(gl.SHADING_LANGUAGE_VERSION),
       (gl.getSupportedExtensions() || []).sort(),
-      ...['viewer.js', 'studio-cache.mjs', 'package-lock.json'].map(f => digest(fs.readFileSync(new URL(f, import.meta.url)))),
+      ...['viewer.js', 'studio-cache.mjs', 'package-lock.json', ...(variant === 'original' ? [] : ['abs-materials.mjs'])].map(f => digest(fs.readFileSync(new URL(f, import.meta.url)))),
       ...Object.keys(process.env).filter(k => /^(MESA|GALLIUM|LP_|LIBGL|EGL_|__EGL)/.test(k) && k !== 'MESA_SHADER_CACHE_DISABLE')
         .sort().map(k => [k,process.env[k]]),
     ]));

@@ -81,26 +81,47 @@ def run():
         # All modes must retain batch/single agreement and repeated-angle determinism.
         assert expected[0] == expected[-1]
         outputs_by_mode = {"original": expected}
-        for mode in ("studio", "daylight"):
+        for mode in ("studio", "daylight", "refined", "lite"):
             single = render(f"{mode}-single", ANGLES, cache, False, mode)
             assert single[0] == single[-1]
             assert render(f"{mode}-batch", ANGLES, cache, True, mode) == single
             assert render(f"{mode}-no-cache", ANGLES, "0", True, mode) == single
             outputs_by_mode[mode] = single
-        assert len({r[0] for r in outputs_by_mode.values()}) == 3, "lighting modes not visually distinct"
-        assert render("default", ANGLES, cache, True, None) == outputs_by_mode["studio"]
+        assert len({outputs_by_mode[m][0] for m in ("original", "studio", "daylight", "lite")}) == 4
+        if outputs_by_mode["refined"] == outputs_by_mode["lite"]:
+            print("Refined and Lite match: the HDR target fallback was used.")
+        else:
+            assert len({r[0] for r in outputs_by_mode.values()}) == 5, "lighting modes not visually distinct"
+        assert render("default", ANGLES, cache, True, None) == outputs_by_mode["refined"]
 
+        # A separate broadened reflection cache never overwrites the legacy atlas.
+        files = list(cache.glob("*.bin"))
+        if files:
+            assert len(files) == 2, "legacy and ABS atlases must occupy distinct cache entries"
+            before = {p: p.stat().st_mtime_ns for p in files}
+            assert render("refined-warm", ANGLES, cache, True, "refined") == outputs_by_mode["refined"]
+            assert {p: p.stat().st_mtime_ns for p in files} == before
+            for p in files:
+                p.write_bytes(b"corrupt")
+            assert render("refined-recover", ANGLES, cache, True, "refined") == outputs_by_mode["refined"]
+            assert render("legacy-recover", ANGLES, cache, True, "studio") == outputs_by_mode["studio"]
         # Clear-only models should remain lit and never acquire an opaque cast shadow.
         clear = work / "clear.mpd"
         clear.write_text("0 FILE clear.ldr\n1 36 0 0 0 1 0 0 0 1 0 0 0 1 3001.dat\n")
-        assert render("clear-single", ANGLES[:1], cache, False, "studio", clear) == render(
-            "clear-batch", ANGLES[:1], cache, True, "studio", clear
-        )
+        complex_model = work / "complex.mpd"
+        complex_model.write_text(model.read_text() + "1 4 120 0 0 1 0 0 0 1 0 0 0 1 54200.dat\n")
+        for mode in ("studio", "refined", "lite"):
+            assert render(f"clear-{mode}-single", ANGLES[:1], cache, False, mode, clear) == render(
+                f"clear-{mode}-batch", ANGLES[:1], cache, True, mode, clear
+            )
+            assert render(f"complex-{mode}-single", ANGLES[:1], cache, False, mode, complex_model) == render(
+                f"complex-{mode}-batch", ANGLES[:1], cache, True, mode, complex_model
+            )
         invalid = subprocess.run(
             [NODE, str(CLI), "--lighting", "unknown"], capture_output=True, text=True, env=env
         )
         assert invalid.returncode != 0 and "Unknown lighting mode: unknown" in invalid.stderr
-        print("PASS: all equivalent PNG files matched; all three lighting modes are distinct; studio is default.")
+        print("PASS: all equivalent PNG files matched; legacy and ABS lighting modes matched their expected distinct or documented fallback paths; refined is default.")
 
 if __name__ == "__main__":
     run()

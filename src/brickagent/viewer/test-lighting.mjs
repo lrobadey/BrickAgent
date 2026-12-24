@@ -21,9 +21,9 @@ test('original does not touch the scene, material or shadow map', () => {
   assert.equal(view.material.roughness, 1);
   assert.equal(view.renderer.shadowMap.enabled, false);
 });
-test('studio defaults to one fitted static shadow map and preserves palette', () => {
+test('refined base stage defaults to one fitted static shadow map and preserves palette', () => {
   const view = fixture();
-  assert.equal(DEFAULT_LIGHTING, 'studio');
+  assert.equal(DEFAULT_LIGHTING, 'refined');
   applyScreenshotLighting(view);
   assert.equal(view.scene.background.getHex(), 0x586668);
   assert.equal(view.material.color.getHex(), 0xbc3822);

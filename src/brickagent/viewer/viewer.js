@@ -105,7 +105,7 @@ async function geometry(files, names, palette, loader) {
     parts.set(name, [...pieces].map(([code, pieces]) => {
       const merged = mergeGeometries(pieces);
       pieces.forEach(piece => piece.dispose());
-      merged.computeBoundingBox();
+      merged.computeBoundingBox(); merged.userData.studyPart = name;
       return { code, geometry: merged };
     }));
   }

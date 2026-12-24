@@ -81,8 +81,10 @@ export EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1
 export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 ```
 
-For screenshots, `view(model, "model.png")` uses the Softbox Studio lighting preset.
-Use `lighting="daylight"` for a warmer directional look or `lighting="original"` for the legacy
+For screenshots, `view(model, "model.png")` uses the Refined ABS finish: fine material
+variation, controlled highlights and render-only brick edge glints. Use `lighting="lite"`
+for a simpler ABS raster path, `lighting="studio"` for the previous Softbox Studio,
+`lighting="daylight"` for a warmer directional look or `lighting="original"` for the legacy
 black-background renderer. `view_many` batches multiple angles in one context. See the
 [viewer README](src/brickagent/viewer/README.md#screenshot-lighting-presets) for all options
 and [interactive browser setup](src/brickagent/viewer/README.md#browser).

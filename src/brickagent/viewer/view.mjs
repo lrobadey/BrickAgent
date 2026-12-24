@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import { applyScreenshotLighting, DEFAULT_LIGHTING, validateLighting } from './screenshot-lighting.mjs';
-import { cachedStudio } from './studio-cache.mjs';
+import { studioFor, finish, createRefinedTarget } from './abs-materials.mjs';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import * as T from 'three';
 import { createWebGL2Context } from 'webgl-node';
 import { PNG } from 'pngjs';
 import { createViewer } from './viewer.js';
@@ -37,16 +39,32 @@ const manager = new LoadingManager().setURLModifier(file =>
 const loader = new LDrawLoader(manager).setPartsLibraryPath(ldraw ? `${ldraw}/` : '');
 const { canvas, gl, destroy } = createWebGL2Context(w, h);
 const container = { clientWidth: w, clientHeight: h, appendChild() {} };
-const viewer = createViewer(container, { canvas, context: gl, interactive: false, studioEnvironment: cachedStudio });
+const viewer = createViewer(container, { canvas, context: gl, interactive: false, studioEnvironment: studioFor(lighting) });
 await viewer.load(fs.readFileSync(input, 'utf8'), JSON.parse(fs.readFileSync(palette, 'utf8')).colors, loader);
-applyScreenshotLighting(viewer, lighting);
-const target = new WebGLRenderTarget(w, h, { samples: 4 });
-target.texture.colorSpace = SRGBColorSpace;
+let mode = lighting;
+let hdr = null;
+if (mode === 'refined') {
+  hdr = createRefinedTarget(viewer.renderer, w, h);
+  if (!hdr) {
+    mode = 'lite';
+    console.warn('Refined HDR target unavailable; using Lite ABS screenshot finish.');
+  }
+}
+applyScreenshotLighting(viewer, mode);
+finish(viewer.scene, mode);
+const target = new WebGLRenderTarget(w, h, { samples: hdr ? 0 : 4, depthBuffer: !hdr });
+target.texture.colorSpace = hdr ? T.NoColorSpace : SRGBColorSpace;
+const out = hdr ? new OutputPass() : null;
+if (hdr) {
+  viewer.renderer.toneMapping = T.NeutralToneMapping;
+  viewer.renderer.toneMappingExposure = 1.31;
+}
 const stride = w * 4, pixels = Buffer.alloc(stride * h);
 for (const {output, az, el} of shots) {
   viewer.frame(az == null || az === '' ? undefined : Number(az), el == null || el === '' ? undefined : Number(el));
-  viewer.renderer.setRenderTarget(target);
+  viewer.renderer.setRenderTarget(hdr || target);
   viewer.render();
+  if (out) out.render(viewer.renderer, target, hdr);
   viewer.renderer.readRenderTargetPixels(target, 0, 0, w, h, pixels);
   const png = new PNG({ width: w, height: h });
   for (let y = 0; y < h; y++) {
@@ -54,5 +72,7 @@ for (const {output, az, el} of shots) {
   }
   fs.writeFileSync(output, PNG.sync.write(png));
 }
+if (hdr) hdr.dispose();
+if (out) out.dispose();
 target.dispose();
 destroy();

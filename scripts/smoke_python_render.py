@@ -15,7 +15,7 @@ def run():
     with tempfile.TemporaryDirectory(prefix="brickagent-api-test-") as folder:
         work = Path(folder)
         expected = {}
-        for mode in ("original", "studio", "daylight"):
+        for mode in ("original", "studio", "daylight", "refined", "lite"):
             opts = dict(settings, lighting=mode)
             shots = [(work / f"{mode}-a.png", 35, 22), (work / f"{mode}-b.png", None, None)]
             outputs = view_many(model, shots, **opts)
@@ -24,9 +24,11 @@ def run():
                 single = view(model, work / "single.png", az=az, el=el, **opts)
                 assert path.read_bytes() == single.read_bytes()
             expected[mode] = shots[0][0].read_bytes()
-        assert len(set(expected.values())) == 3
-        assert view(model, work / "default.png", az=35, el=22, **settings).read_bytes() == expected["studio"]
-        assert view_many(model, [(work / "batch-default.png", 35, 22)], **settings)[0].read_bytes() == expected["studio"]
+        assert len({expected[m] for m in ("original", "studio", "daylight", "lite")}) == 4
+        if expected["refined"] != expected["lite"]:
+            assert len(set(expected.values())) == 5
+        assert view(model, work / "default.png", az=35, el=22, **settings).read_bytes() == expected["refined"]
+        assert view_many(model, [(work / "batch-default.png", 35, 22)], **settings)[0].read_bytes() == expected["refined"]
         assert view_many(model, []) == ()
         for call in [lambda: view(model, lighting="bad"), lambda: view_many(model, [], lighting="bad")]:
             try:

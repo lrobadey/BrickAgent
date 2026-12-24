@@ -12,12 +12,12 @@ from .model import Assembly, Occurrence
 from .catalog import _DATA
 
 VIEWER = Path(__file__).with_name("viewer")
-Lighting = Literal["original", "studio", "daylight"]
+Lighting = Literal["original", "studio", "daylight", "refined", "lite"]
 
 
 def _lighting_args(lighting: Lighting) -> list[str]:
-    if lighting not in ("original", "studio", "daylight"):
-        raise ValueError(f"Unknown lighting mode: {lighting!r}. Choose original, studio, daylight.")
+    if lighting not in ("original", "studio", "daylight", "refined", "lite"):
+        raise ValueError(f"Unknown lighting mode: {lighting!r}. Choose original, studio, daylight, refined, lite.")
     return ["--lighting", lighting]
 
 
@@ -30,11 +30,11 @@ def view(
     width: int = 1400,
     height: int = 900,
     ldraw: str | Path | None = None,
-    lighting: Lighting = "studio",
+    lighting: Lighting = "refined",
 ) -> Path:
     """Render a PNG. az/el override automatic angles (degrees); ldraw defaults to BRICKAGENT_LDRAW.
 
-    Choose studio (default), daylight, or original lighting.
+    Choose refined (default), lite, studio, daylight, or original lighting.
     """
     light_args = _lighting_args(lighting)
     out = Path(out).resolve()
@@ -64,7 +64,7 @@ def view_many(
     width: int = 1400,
     height: int = 900,
     ldraw: str | Path | None = None,
-    lighting: Lighting = "studio",
+    lighting: Lighting = "refined",
 ) -> tuple[Path, ...]:
     """Render several views (output path, azimuth, elevation) with one lighting mode and GL context."""
     light_args = _lighting_args(lighting)
