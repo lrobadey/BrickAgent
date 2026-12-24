@@ -184,3 +184,54 @@ with randomized mode order and three warm-cache repetitions each: Studio median 
 (9.21–13.76 s), Refined 10.07 s (9.50–10.32 s), Lite 9.80 s (9.53–16.76 s). These
 are end-to-end software-renderer observations; shared-machine variance means the lower
 medians do not establish that the additional shader work inherently renders faster.
+
+
+## Gallery: true Cycles path tracing (optional, for final renders)
+
+The **Refined** preset remains the unchanged default for everyday iteration.
+Explicitly select **Gallery** for completed collector/display photographs. It
+uses actual Blender Cycles CPU path tracing, physically evaluated rectangular
+softboxes, reflected light and shadows, a matte cyclorama, opaque plastic
+material roughness and shading-only micro-bevels. It is separate from raster
+presets and does not modify native model geometry or physical validation.
+
+Install Blender 4.3+ with Cycles; `blender` must be on PATH or set
+`BRICKAGENT_BLENDER` to its executable. Blender builds with OpenImageDenoise
+use it; builds without it warn and retain unfiltered actual samples. There is
+no silent raster fallback. Gallery can take many times longer than Refined.
+Start with 96 samples for final renders, or 192 when OIDN is unavailable.
+
+```sh
+python3 src/brickagent/gallery.py model.mpd final.png --az 35 --el 22 --samples 96
+python3 src/brickagent/gallery.py model.glb final.png --samples 192 --width 2360 --height 1440
+python3 src/brickagent/gallery.py model.mpd --batch shots.json --samples 96
+```
+
+```python
+view(model, "gallery.png", lighting="gallery", width=2360, height=1440)
+view_many(model, [("side.png", 90, 12), ("quarter.png", 35, 22)],
+          width=2360, height=1440, lighting="gallery")
+```
+
+```sh
+BRICKAGENT_GALLERY_SAMPLES=96 node src/brickagent/viewer/view.mjs --lighting gallery \
+  model.mpd final.png 35 22 2360 1440 src/brickagent/_data/v1/colors.json "$BRICKAGENT_LDRAW"
+```
+
+The Python wrapper is also directly callable with `render_gallery(model_path,
+shots, width=..., height=..., samples=..., threads=...)`. The normal Node
+entry point delegates to Python 3 (`BRICKAGENT_PYTHON` optionally selects
+an executable). Set `BRICKAGENT_GALLERY_SAMPLES` or
+`BRICKAGENT_GALLERY_THREADS` to configure the Node/Python view entry points.
+Standalone `gallery.py` renders native GLB directly without Node or LDraw.
+MPD input uses the same original part loader and palette as the raster viewer,
+exports shared meshes/individual physical occurrences to a temporary GLB,
+and deletes temporary data after rendering. Gallery uses the same camera
+angle convention with a fit based on imported mesh bounds; framing may differ
+slightly from raster. Source GLBs should use meters and standard glTF Y-up
+coordinates. Existing raster presets and their defaults are untouched.
+
+Optional smoke test (requires Blender, Node viewer and LDraw):
+```sh
+python3 scripts/smoke_gallery.py
+```

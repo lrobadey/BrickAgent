@@ -85,7 +85,9 @@ For screenshots, `view(model, "model.png")` uses the Refined ABS finish: fine ma
 variation, controlled highlights and render-only brick edge glints. Use `lighting="lite"`
 for a simpler ABS raster path, `lighting="studio"` for the previous Softbox Studio,
 `lighting="daylight"` for a warmer directional look or `lighting="original"` for the legacy
-black-background renderer. `view_many` batches multiple angles in one context. See the
+black-background renderer. Choose `lighting="gallery"` for optional true Cycles path tracing
+in Blender (final renders, slower; install Blender 4.3+ separately).
+`view_many` batches multiple angles in one context. See the
 [viewer README](src/brickagent/viewer/README.md#screenshot-lighting-presets) for all options
 and [interactive browser setup](src/brickagent/viewer/README.md#browser).
 

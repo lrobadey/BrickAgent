@@ -12,12 +12,12 @@ from .model import Assembly, Occurrence
 from .catalog import _DATA
 
 VIEWER = Path(__file__).with_name("viewer")
-Lighting = Literal["original", "studio", "daylight", "refined", "lite"]
+Lighting = Literal["original", "studio", "daylight", "refined", "lite", "gallery"]
 
 
 def _lighting_args(lighting: Lighting) -> list[str]:
-    if lighting not in ("original", "studio", "daylight", "refined", "lite"):
-        raise ValueError(f"Unknown lighting mode: {lighting!r}. Choose original, studio, daylight, refined, lite.")
+    if lighting not in ("original", "studio", "daylight", "refined", "lite", "gallery"):
+        raise ValueError(f"Unknown lighting mode: {lighting!r}. Choose original, studio, daylight, refined, lite, gallery.")
     return ["--lighting", lighting]
 
 
@@ -34,7 +34,7 @@ def view(
 ) -> Path:
     """Render a PNG. az/el override automatic angles (degrees); ldraw defaults to BRICKAGENT_LDRAW.
 
-    Choose refined (default), lite, studio, daylight, or original lighting.
+    Choose refined (default), lite, studio, daylight, original, or gallery (Cycles) lighting.
     """
     light_args = _lighting_args(lighting)
     out = Path(out).resolve()

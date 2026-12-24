@@ -48,7 +48,7 @@ export function readMPD(text) {
 }
 
 /** Parse one copy of each part, preserving inherited and fixed LDraw colors. */
-async function geometry(files, names, palette, loader) {
+export async function geometry(files, names, palette, loader) {
   loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
   loader.addDefaultMaterials();
   let text = '0 FILE vocabulary.ldr\n';

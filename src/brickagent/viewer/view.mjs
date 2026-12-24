@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { applyScreenshotLighting, DEFAULT_LIGHTING, validateLighting } from './screenshot-lighting.mjs';
 import { studioFor, finish, createRefinedTarget } from './abs-materials.mjs';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -9,6 +11,27 @@ import { createViewer } from './viewer.js';
 import { LoadingManager, WebGLRenderTarget, SRGBColorSpace } from 'three';
 import { LDrawLoader } from './LDrawLoader.js';
 const args = process.argv.slice(2);
+// Explicit slow backend. The existing raster path remains unchanged.
+if (args[0] === '--lighting' && args[1] === 'gallery') {
+  const gallery = fileURLToPath(new URL('../gallery.py', import.meta.url));
+  const rest = args.slice(2);
+  let gargs;
+  if (rest[0] === '--batch') {
+    const [, input, width, height, palette, ldraw, shots] = rest;
+    gargs = [input, '--batch', shots, '--width', width, '--height', height, '--palette', palette];
+    if (ldraw) gargs.push('--ldraw', ldraw);
+  } else {
+    const [input, output, az, el, width, height, palette, ldraw] = rest;
+    gargs = [input, output, '--width', width, '--height', height, '--palette', palette];
+    if (az != null && az !== '') gargs.push('--az', az);
+    if (el != null && el !== '') gargs.push('--el', el);
+    if (ldraw) gargs.push('--ldraw', ldraw);
+  }
+  if (gargs.some(a => a == null)) throw new Error('Incomplete Gallery arguments');
+  const result = spawnSync(process.env.BRICKAGENT_PYTHON || 'python3', [gallery, ...gargs], {stdio:'inherit'});
+  if (result.error) throw result.error;
+  process.exit(result.status ?? 1);
+}
 const lighting = validateLighting(args[0] === '--lighting'
   ? args.splice(0, 2)[1] : DEFAULT_LIGHTING);
 const batch = args[0] === '--batch';
