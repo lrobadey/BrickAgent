@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import subprocess
 import tempfile
+import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / "src/brickagent/viewer/view.mjs"
@@ -18,6 +19,25 @@ def png_size(path):
         b = f.read(24)
     assert b[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", path
     return struct.unpack(">II", b[16:24])
+
+
+def png_image_data(path):
+    # Blender records wall-clock time and render duration in PNG text chunks.
+    # Compare deterministic scanlines, not those (intentionally) changing stamps.
+    raw = path.read_bytes()
+    chunks = []
+    offset = 8
+    while offset + 12 <= len(raw):
+        length = struct.unpack_from(">I", raw, offset)[0]
+        kind = raw[offset + 4:offset + 8]
+        end = offset + 8 + length
+        assert end + 4 <= len(raw), path
+        if kind == b"IDAT":
+            chunks.append(raw[offset + 8:end])
+        if kind == b"IEND":
+            break
+        offset = end + 4
+    return zlib.decompress(b"".join(chunks))
 
 
 with tempfile.TemporaryDirectory(prefix="brickagent-gallery-test-") as d:
@@ -42,8 +62,8 @@ with tempfile.TemporaryDirectory(prefix="brickagent-gallery-test-") as d:
     assert run.stdout.count("Gallery export: 2 native placements") == 1
     assert run.stdout.count("Gallery: Cycles CPU") == 1
     assert all(png_size(p)==(320,240) for p in [first,*outputs])
-    assert first.read_bytes() == outputs[0].read_bytes()
-    assert outputs[0].read_bytes() != outputs[1].read_bytes()
+    assert png_image_data(first) == png_image_data(outputs[0])
+    assert png_image_data(outputs[0]) != png_image_data(outputs[1])
     missing = d / "missing.png"
     run = subprocess.run(cmd + [str(model), str(missing), "", "", "320", "240", str(PALETTE), str(LDRAW)],
                          env=dict(env, BRICKAGENT_BLENDER=str(d / "absent-blender")),
